@@ -17,10 +17,10 @@ The previous entry was defensive and mostly in cash; in a rising window it
 could not beat buy-and-hold, which is the prize gate. This bot instead keeps
 high exposure and tries to beat the baseline by concentration:
 
-- **Seed:** spread 70% of capital evenly across the universe on the first
+- **Seed:** spread 40% of capital evenly across the universe on the first
   bar, so a rising open is not missed while history builds.
-- **Daily rotation:** every 24 bars, rank symbols by volatility-adjusted
-  12/24/48-bar momentum and target the strongest four at up to the 25%
+- **Rotation:** every 12 bars, rank symbols by volatility-adjusted
+  12/24/48-bar momentum and target the strongest three at up to the 25%
   weight cap each (98% exposure normally, 40% when the median symbol is
   down more than 1.5% over 6 bars). At most two symbols rotate out per
   check, worst score first, so one noisy ranking cannot churn the book.

@@ -31,8 +31,8 @@ type Order =
   | { side: 'sell'; client_id: string; symbol: string; qty: string; max_slippage_bps: number };
 
 // --- strategy constants (round values, chosen a priori, not fitted) ---
-const HOLD_COUNT = 4;          // positions held at once
-const ROTATE_EVERY = 24;       // bars between rotation checks (daily)
+const HOLD_COUNT = 3;          // positions held at once (concentration beats baseline)
+const ROTATE_EVERY = 12;       // bars between rotation checks (twice daily)
 const BAND = 0.03;             // ignore target drift below 3% of equity
 const STOP_3H = -0.06;         // sell a holding down 6% over 3 bars
 const MAX_REPLACE = 2;         // symbols rotated out per check at most
@@ -195,7 +195,7 @@ function decide(batch: Batch): Order[] {
   if (!seeded) {
     seeded = true;
     const symbols = [...scales.keys()];
-    const each = (cash * 70n) / BigInt(100 * symbols.length);
+    const each = (cash * 40n) / BigInt(100 * symbols.length);
     for (const s of symbols) {
       if (each > 0n && impactBps(s, each) <= MAX_IMPACT_BPS) {
         push({ side: 'buy', client_id: `o${++orderSeq}`, symbol: s, notional_quote_units: each.toString(), max_slippage_bps: SLIPPAGE_BPS });
