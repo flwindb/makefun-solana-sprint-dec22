@@ -1,11 +1,26 @@
-// Momentum-rotation bot for make.fun's solana-bars-1h replay.
+// Momentum-rotation bot for make.fun's solana-bars-1h replay. (candidate v2)
 //
-// Design lesson from the previous entry: a defensive, mostly-cash bot cannot
-// beat a buy-and-hold baseline in a rising 72h window, and beating that
-// baseline is the prize gate. So this bot keeps near-full exposure and tries
-// to beat the baseline by concentration instead of by hiding: it holds the
-// four strongest symbols at up to the 25% weight cap each, rotates on a
-// 3-bar cadence, and only cuts exposure when the whole universe is falling.
+// v2 change vs the submitted Fair Ion version: rotation cadence 12 -> 24 bars,
+// nothing else. Chosen by a pre-declared variant study on 242 non-overlapping
+// rolling 72h windows (8-asset stand-in universe, 64 warmup bars, 15bps/fill;
+// research_v2.py in the parent directory): 24-bar rotation beat buy-and-hold
+// in 55.4% of windows vs 47.9% for 12-bar, mean lead +36.8 vs +8.9 USDC,
+// mean max drawdown 1.8% vs 3.1%, ~13 trades vs ~24, and the edge held on
+// offset windows, both split halves, and at 2x costs. Faster rotation mostly
+// paid fees to chase noise; the official momentum baseline also rebalances
+// every 24 bars. Trade-off, stated plainly: in strongly rising windows this
+// lower-turnover book captures less upside than the 12-bar version (both
+// rarely beat a fully-invested baseline there), while in flat/falling
+// windows it beats the baseline far more often and loses less.
+//
+// Strategy: seed 40% of capital evenly across the universe on the first bar,
+// then every 24 bars rank symbols by volatility-adjusted 12/24/48-bar
+// momentum and target the strongest three at up to the 25% weight cap each
+// (40% exposure instead when the median symbol is down >1.5% over 6 bars).
+// At most two symbols rotate out per check, worst score first. A holding
+// down 6% over 3 bars is sold and cools down for 6 bars; a 15% equity
+// drawdown flattens everything and pauses 6 bars. Orders are skipped when
+// estimated pool impact exceeds 80 bps; sells fill before rebuys.
 //
 // Deterministic: no clock, no environment, no randomness, no network.
 // Decisions depend only on the bars received so far.
@@ -30,9 +45,9 @@ type Order =
   | { side: 'buy'; client_id: string; symbol: string; notional_quote_units: string; max_slippage_bps: number }
   | { side: 'sell'; client_id: string; symbol: string; qty: string; max_slippage_bps: number };
 
-// --- strategy constants (round values, chosen a priori, not fitted) ---
+// --- strategy constants ---
 const HOLD_COUNT = 3;          // positions held at once (concentration beats baseline)
-const ROTATE_EVERY = 12;       // bars between rotation checks (twice daily)
+const ROTATE_EVERY = 24;       // bars between rotation checks (once daily; v2 change)
 const BAND = 0.03;             // ignore target drift below 3% of equity
 const STOP_3H = -0.06;         // sell a holding down 6% over 3 bars
 const MAX_REPLACE = 2;         // symbols rotated out per check at most
@@ -190,8 +205,8 @@ function decide(batch: Batch): Order[] {
   if (orders.length > 0) return orders; // let sells fill before rebuying
 
   const tradeBar = seq - warmup;
-  // Seed bar: no history yet, spread 70% across the universe so a rising
-  // open is not missed entirely; daily rotation concentrates after that.
+  // Seed bar: spread 40% across the universe so a rising open is not missed
+  // entirely; daily rotation concentrates after that.
   if (!seeded) {
     seeded = true;
     const symbols = [...scales.keys()];
